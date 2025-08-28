@@ -1,0 +1,14 @@
+venv/
+.idea/
+.vscode/
+
+**/*.pyc
+**/__pycache__
+**/.ipynb_checkpoints/
+
+logs/
+*.log
+
+.env
+
+mongodb_data/
