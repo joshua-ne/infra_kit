@@ -2,6 +2,7 @@ import inspect
 import logging
 import os
 import threading
+from typing import Callable, Optional
 from logging.handlers import RotatingFileHandler
 
 from icecream import ic
@@ -19,18 +20,7 @@ os.makedirs(log_dir, exist_ok=True)
 
 loggers = {}
 preset_loggers = ['default']
-
-# 配置 Flask 日志
-flask_logger = logging.getLogger('flask')
-flask_handler = RotatingFileHandler(
-    os.path.join(log_dir, "flask.log"),
-    maxBytes=20 * 1024 * 1024,  # 20MB
-    backupCount=10
-)
-flask_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-flask_handler.setFormatter(flask_formatter)
-flask_logger.addHandler(flask_handler)
-flask_logger.setLevel(logging.INFO)
+_custom_logger_resolver: Optional[Callable[[str], logging.Logger]] = None
 
 
 def setup_one_logger(logger_name, sub_folders=None, log_level=logging.DEBUG):
@@ -72,7 +62,13 @@ def setup_one_logger(logger_name, sub_folders=None, log_level=logging.DEBUG):
     return new_logger
 
 
-def get_logger(logger_name) -> logging.Logger:
+def configure_logger_resolver(resolver: Optional[Callable[[str], logging.Logger]]) -> None:
+    """Allow host applications to override the logger resolution logic."""
+    global _custom_logger_resolver
+    _custom_logger_resolver = resolver
+
+
+def default_logger_resolver(logger_name: str) -> logging.Logger:
     cur_thread_name = threading.current_thread().name
     if ('executor' not in cur_thread_name and
             ("book_process_task" in cur_thread_name)):
@@ -86,6 +82,12 @@ def get_logger(logger_name) -> logging.Logger:
     if main_thread_name in loggers:
         return loggers[main_thread_name]
     return loggers['default']
+
+
+def get_logger(logger_name) -> logging.Logger:
+    if _custom_logger_resolver is not None:
+        return _custom_logger_resolver(logger_name)
+    return default_logger_resolver(logger_name)
 
 
 # 初始化预设的日志记录器

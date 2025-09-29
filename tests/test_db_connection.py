@@ -1,13 +1,17 @@
 #!/usr/bin/env python
 """简单的 MongoDB 连接测试脚本，基于当前 .env/.环境变量配置。"""
 
+import os
 import sys
 from contextlib import suppress
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+SRC_ROOT = REPO_ROOT / "src"
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
+
+os.environ.setdefault("MONGO_DB_NAME", "infra_kit_test")
 
 from infra_kit.db.op.db_connection import MONGO_DB_NAME, mongo_client
 

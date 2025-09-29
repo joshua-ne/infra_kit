@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "infra-kit"
-version = "1.0.0"          # 版本号（SemVer）
+version = "1.0.1"          # 版本号（SemVer）
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -28,5 +28,4 @@ include = [
     "README.md",
     "src/infra_kit",
     "tests",
-    "docs",
 ]

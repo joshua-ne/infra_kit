@@ -1,8 +1,19 @@
+import os
+import sys
 import unittest
 import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_ROOT = REPO_ROOT / "src"
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
+
+os.environ.setdefault("MONGO_DB_NAME", "infra_kit_test")
+os.environ.setdefault("USE_CONNECTION_POOL", "False")
 
 from infra_kit.db.op.db_connection import MONGO_DB_NAME, mongo_client
 from infra_kit.db.op.object_op_sw import (
@@ -25,13 +36,16 @@ COLLECTION = "test_models"
 
 def reset_collection(collection_name: str = COLLECTION) -> None:
     """Drop the main collection and its chunk helper collection before tests."""
-    with mongo_client() as client:
-        db = getattr(client, MONGO_DB_NAME)
-        for name in (collection_name, f"{collection_name}_chunks"):
-            try:
-                db.drop_collection(name)
-            except Exception:  # noqa: BLE001
-                pass
+    try:
+        with mongo_client() as client:
+            db = getattr(client, MONGO_DB_NAME)
+            for name in (collection_name, f"{collection_name}_chunks"):
+                try:
+                    db.drop_collection(name)
+                except Exception:  # noqa: BLE001
+                    pass
+    except Exception as exc:  # pylint: disable=broad-except
+        raise unittest.SkipTest(f"MongoDB unavailable: {exc}") from exc
 
 
 class TestModel(BaseModel):
