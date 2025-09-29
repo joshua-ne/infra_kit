@@ -5,12 +5,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Union
 from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 from pydantic import BaseModel, Field
 
-from db.op.db_connection import (
+from infra_kit.db.op.db_connection import (
+    MONGO_DB_NAME,
     get_db_client,
     release_db_client,
-    MONGO_DB_NAME,
 )
-from db.utils.mongodb import (
+from infra_kit.db.utils.mongodb import (
     delete_data_by_id,
     find_objects,
     find_one_object as _find_one_raw,

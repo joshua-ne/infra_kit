@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 
-from db.utils.mongoDBConnectionPool import MongoDBConnectionPool
+from infra_kit.db.utils.mongoDBConnectionPool import MongoDBConnectionPool
 
 # 加载环境变量
 load_dotenv()

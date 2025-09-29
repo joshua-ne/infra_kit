@@ -4,8 +4,11 @@ from bson.json_util import dumps
 from pymongo import MongoClient
 from pymongo.errors import OperationFailure
 
-from db.utils.chunk_handler import CHUNK_SIZE, save_large_document, \
-    load_large_document
+from infra_kit.db.utils.chunk_handler import (
+    CHUNK_SIZE,
+    load_large_document,
+    save_large_document,
+)
 
 
 def _ensure_client(client: Optional[MongoClient]) -> MongoClient:

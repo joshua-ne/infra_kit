@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "infra-kit"
+version = "1.0.0"          # 版本号（SemVer）
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "icecream==2.1.7",
+    "pydantic==2.11.7",
+    "pydantic-settings>=2",
+    "pymongo==4.14.1",
+    "python-dotenv==1.1.1",
+]
+
+# 如果你有 CLI，可加：
+#[project.scripts]
+#infra-kit = "infra_kit.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/infra_kit"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "pyproject.toml",
+    "README.md",
+    "src/infra_kit",
+    "tests",
+    "docs",
+]

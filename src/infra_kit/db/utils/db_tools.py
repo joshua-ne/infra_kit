@@ -1,4 +1,8 @@
-from db.op.db_connection import get_db_client, release_db_client, MONGO_DB_NAME
+from infra_kit.db.op.db_connection import (
+    MONGO_DB_NAME,
+    get_db_client,
+    release_db_client,
+)
 
 
 def create_index():
