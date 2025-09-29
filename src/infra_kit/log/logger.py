@@ -1,25 +1,54 @@
+import ast
 import inspect
 import logging
 import os
 import threading
+from pathlib import Path
 from typing import Callable, Optional
 from logging.handlers import RotatingFileHandler
 
 from icecream import ic
 
-current_dir = os.path.dirname(__file__)
-project_dir = os.path.join(current_dir, '..', '..', '..')
-project_dir = os.path.normpath(project_dir)
+current_dir = Path(__file__).resolve().parent
+project_dir = Path(
+    os.getenv("INFRA_KIT_PROJECT_DIR") or os.getenv("PROJECT_DIR") or Path.cwd()
+).resolve()
 
 env_log_dir = os.getenv('LOG_DIR')
 if env_log_dir:
-    log_dir = os.path.abspath(env_log_dir)
+    log_dir = Path(env_log_dir).expanduser().resolve()
 else:
-    log_dir = os.path.join(project_dir, 'logs')
-os.makedirs(log_dir, exist_ok=True)
+    log_dir = project_dir / 'logs'
+log_dir.mkdir(parents=True, exist_ok=True)
 
 loggers = {}
 preset_loggers = ['default']
+
+
+def _load_env_preset_loggers() -> list[str]:
+    raw_value = os.getenv('PRESET_LOGGERS')
+    if not raw_value:
+        return []
+
+    parsed: list[str]
+    try:
+        maybe_values = ast.literal_eval(raw_value)
+    except (ValueError, SyntaxError):
+        parsed = [item.strip() for item in raw_value.split(',') if item.strip()]
+    else:
+        if isinstance(maybe_values, (list, tuple)):
+            parsed = [str(item) for item in maybe_values if isinstance(item, (str, bytes))]
+        elif isinstance(maybe_values, (str, bytes)):
+            parsed = [str(maybe_values)]
+        else:
+            parsed = []
+
+    return [name for name in parsed if name and name != 'default']
+
+
+for extra_logger in _load_env_preset_loggers():
+    if extra_logger not in preset_loggers:
+        preset_loggers.append(extra_logger)
 _custom_logger_resolver: Optional[Callable[[str], logging.Logger]] = None
 
 
@@ -44,13 +73,13 @@ def setup_one_logger(logger_name, sub_folders=None, log_level=logging.DEBUG):
     :return:
     """
     if sub_folders:
-        log_path = os.path.join(log_dir, *sub_folders, f"{logger_name}.log")
+        log_path = log_dir.joinpath(*sub_folders, f"{logger_name}.log")
     else:
-        log_path = os.path.join(log_dir, f"{logger_name}.log")
+        log_path = log_dir / f"{logger_name}.log"
 
-    directory = os.path.dirname(log_path)
-    if not os.path.exists(directory):
-        os.makedirs(directory)
+    directory = log_path.parent
+    if not directory.exists():
+        directory.mkdir(parents=True, exist_ok=True)
 
     new_logger = logging.getLogger(logger_name)
     fh = RotatingFileHandler(log_path, maxBytes=20 * 1024 * 1024, backupCount=200)
