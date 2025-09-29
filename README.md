@@ -16,6 +16,11 @@ pip install "git+https://github.com/joshua-ne/infra_kit.git@v1.0.0"
 
 ```
 pip install --upgrade "git+https://github.com/joshua-ne/infra_kit.git@main"
+``` 
+
+升级：
+```
+pip install --upgrade "git+https://github.com/joshua-ne/infra_kit.git@v1.1.0"
 ```
 
 ### 在项目中声明依赖
