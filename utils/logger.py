@@ -1,5 +1,4 @@
 import inspect
-import io
 import logging
 import os
 import threading
@@ -8,10 +7,14 @@ from logging.handlers import RotatingFileHandler
 from icecream import ic
 
 current_dir = os.path.dirname(__file__)
-project_dir = os.path.join(current_dir, '..')
+project_dir = os.path.join(current_dir, '..', '..', '..')
 project_dir = os.path.normpath(project_dir)
 
-log_dir = os.path.join(project_dir, 'logs')
+env_log_dir = os.getenv('LOG_DIR')
+if env_log_dir:
+    log_dir = os.path.abspath(env_log_dir)
+else:
+    log_dir = os.path.join(project_dir, 'logs')
 os.makedirs(log_dir, exist_ok=True)
 
 loggers = {}
@@ -28,17 +31,6 @@ flask_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(
 flask_handler.setFormatter(flask_formatter)
 flask_logger.addHandler(flask_handler)
 flask_logger.setLevel(logging.INFO)
-
-# 配置 Werkzeug 日志
-werkzeug_logger = logging.getLogger('werkzeug')
-werkzeug_handler = RotatingFileHandler(
-    os.path.join(log_dir, "werkzeug.log"),
-    maxBytes=20 * 1024 * 1024,
-    backupCount=10
-)
-werkzeug_handler.setFormatter(flask_formatter)
-werkzeug_logger.addHandler(werkzeug_handler)
-werkzeug_logger.setLevel(logging.INFO)
 
 
 def setup_one_logger(logger_name, sub_folders=None, log_level=logging.DEBUG):
