@@ -1,12 +1,27 @@
 import traceback
-from typing import Union, Tuple, Any
+from typing import Union, Tuple, Any, Optional
 
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
+from pymongo.server_api import ServerApi
 
 
 class MongoDBConnectionPool:
-    def __init__(self, host='localhost', port=27017, username=None, password=None, max_connections=20, **kwargs):
+    def __init__(
+            self,
+            host='localhost',
+            port=27017,
+            username=None,
+            password=None,
+            max_connections=20,
+            auth_source='admin',
+            min_pool_size=5,
+            max_idle_time_ms=60000,
+            wait_queue_timeout_ms=10000,
+            uri: Optional[str] = None,
+            server_api_version: Optional[str] = None,
+            **kwargs
+    ):
         """
         初始化MongoDB连接池
         
@@ -20,25 +35,50 @@ class MongoDBConnectionPool:
             2. 中型应用（并发用户50-200）：20-50
             3. 大型应用（并发用户>200）：50-100
             注意：不要超过MongoDB服务器的maxConnections限制（默认100）
+        :param auth_source: 默认认证数据库，可为None（不传递该参数）
+        :param min_pool_size: 最小连接数（None 表示沿用Mongo默认配置）
+        :param max_idle_time_ms: 连接最大空闲时间（毫秒，None 表示无限）
+        :param wait_queue_timeout_ms: 等待连接超时（毫秒，None 表示无限）
+        :param uri: 完整的 MongoDB 连接字符串，优先级高于 host/port 组合
+        :param server_api_version: Atlas Server API 版本，配置后将以 ServerApi 方式建立连接
         :param kwargs: 传递给MongoClient的其他参数
         """
+        self.client: Optional[MongoClient] = None
+
         try:
             # MongoDB的MongoClient本身就支持连接池
             # maxPoolSize参数控制连接池大小
             # minPoolSize参数设置最小连接数，默认为0
             # maxIdleTimeMS参数设置连接最大空闲时间，默认为None（无限）
-            self.client = MongoClient(
-                host=host,
-                port=port,
-                username=username,
-                password=password,
-                authSource='admin',  # 默认情况下，MongoDB的身份验证数据库是'admin'
-                maxPoolSize=max_connections,
-                minPoolSize=5,  # 保持最小5个连接
-                maxIdleTimeMS=60000,  # 空闲连接1分钟后关闭
-                waitQueueTimeoutMS=10000,  # 等待连接超时时间10秒
+            client_kwargs = {
+                'maxPoolSize': max_connections,
                 **kwargs
-            )
+            }
+
+            if min_pool_size is not None:
+                client_kwargs['minPoolSize'] = min_pool_size
+            if max_idle_time_ms is not None:
+                client_kwargs['maxIdleTimeMS'] = max_idle_time_ms
+            if wait_queue_timeout_ms is not None:
+                client_kwargs['waitQueueTimeoutMS'] = wait_queue_timeout_ms
+            if server_api_version:
+                client_kwargs['server_api'] = ServerApi(server_api_version)
+
+            if uri:
+                self.client = MongoClient(uri, **client_kwargs)
+            else:
+                host_kwargs = {
+                    'host': host,
+                    'port': port,
+                    **client_kwargs
+                }
+                if username is not None:
+                    host_kwargs['username'] = username
+                if password is not None:
+                    host_kwargs['password'] = password
+                if auth_source:
+                    host_kwargs['authSource'] = auth_source
+                self.client = MongoClient(**host_kwargs)
             # 测试连接
             self.client.admin.command('ping')
         except PyMongoError as e:
@@ -77,12 +117,15 @@ class MongoDBConnectionPool:
         """
         插入一个文档到指定的数据库和集合中
         """
+        error, client = self.get_connection()
+        if error:
+            raise PyMongoError(error)
+
         try:
-            with self.get_connection() as client:
-                db = client[db_name]
-                collection = db[collection_name]
-                result = collection.insert_one(document)
-                return result.inserted_id
+            db = client[db_name]
+            collection = db[collection_name]
+            result = collection.insert_one(document)
+            return result.inserted_id
         except PyMongoError as e:
             print(f"Failed to insert document: {e}")
             raise
@@ -91,12 +134,15 @@ class MongoDBConnectionPool:
         """
         更新指定数据库和集合中的文档
         """
+        error, client = self.get_connection()
+        if error:
+            raise PyMongoError(error)
+
         try:
-            with self.get_connection() as client:
-                db = client[db_name]
-                collection = db[collection_name]
-                result = collection.update_one(query, {'$set': update_values})
-                return result.modified_count
+            db = client[db_name]
+            collection = db[collection_name]
+            result = collection.update_one(query, {'$set': update_values})
+            return result.modified_count
         except PyMongoError as e:
             print(f"Failed to update document: {e}")
             raise
@@ -105,12 +151,15 @@ class MongoDBConnectionPool:
         """
         从指定数据库和集合中检索文档
         """
+        error, client = self.get_connection()
+        if error:
+            raise PyMongoError(error)
+
         try:
-            with self.get_connection() as client:
-                db = client[db_name]
-                collection = db[collection_name]
-                documents = list(collection.find(query))
-                return documents
+            db = client[db_name]
+            collection = db[collection_name]
+            documents = list(collection.find(query))
+            return documents
         except PyMongoError as e:
             print(f"Failed to retrieve documents: {e}")
             raise

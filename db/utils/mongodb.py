@@ -93,7 +93,15 @@ def update_data_by_id(db_name, collection_name, uuid, update_data, client: Optio
         if was_chunked:
             chunks_collection.delete_many({'doc_id': doc_id})
             collection.update_one({'_id': doc_id}, {'$unset': {'is_chunked': ""}})
-        collection.update_one({'_id': doc_id}, {'$set': data})
+
+        payload = {
+            key: value
+            for key, value in data.items()
+            if key not in {'_id', 'is_chunked'}
+        }
+        if not payload:
+            return
+        collection.update_one({'_id': doc_id}, {'$set': payload})
 
     if client is None:
         return False, "No database client provided."
@@ -109,12 +117,13 @@ def update_data_by_id(db_name, collection_name, uuid, update_data, client: Optio
 
         # 获取当前文档完整内容（可能 chunked）
         if existing_doc.get("is_chunked"):
-            current_data = load_large_document(str(existing_doc['_id']), chunks_collection)
+            current_data = dict(load_large_document(str(existing_doc['_id']), chunks_collection))
         else:
-            current_data = existing_doc
+            current_data = dict(existing_doc)
 
         # 合并数据
         current_data.update(update_data)
+        current_data['_id'] = existing_doc['_id']
         serialized_data = dumps(current_data)
         byte_size = len(serialized_data.encode('utf-8'))
 
@@ -156,11 +165,13 @@ def delete_data_by_id(db_name, collection_name, uuid, client: Optional[MongoClie
 
         if existing_doc.get("is_chunked"):
             # 删除所有相关分块
-            chunks_collection.delete_many({'doc_id': str(existing_doc['_id'])})
+            chunk_result = chunks_collection.delete_many({'doc_id': str(existing_doc['_id'])})
+            if not chunk_result.acknowledged:
+                return False, "Failed to delete chunked document segments."
 
         # 删除主文档
         result = collection.delete_one({'_id': uuid})
-        if result.deleted_count == 0:
+        if not result.acknowledged or result.deleted_count == 0:
             return False, "No object found with given uuid."
 
         return True, "Object deleted successfully."
